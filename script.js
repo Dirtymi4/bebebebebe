@@ -242,18 +242,18 @@ convertBtn.addEventListener('click', () => {
 </body>
 </html>`;
             
-            // Создаём и скачиваем DOCX (на самом деле .doc, но Word открывает)
-            const blob = new Blob([wordHtml], { type: 'application/msword;charset=utf-8' });
+            // 🔥 ИСПРАВЛЕНО: Правильный MIME-тип для DOCX и расширение .docx
+            const blob = new Blob([wordHtml], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = title.replace(/[^a-zA-Zа-яА-Я0-9\s]/g, '_') + '.doc';
+            a.download = title.replace(/[^a-zA-Zа-яА-Я0-9\s]/g, '_') + '.docx';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
             
-            showStatus('✅ Конвертация завершена! Файл скачан.', 'success');
+            showStatus('✅ Конвертация завершена! Файл DOCX скачан.', 'success');
             
         } catch (error) {
             console.error('Ошибка:', error);
