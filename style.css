@@ -197,7 +197,6 @@ h1 span {
     margin-top: 20px;
 }
 
-/* Адаптивность */
 @media (max-width: 480px) {
     .container {
         padding: 25px;

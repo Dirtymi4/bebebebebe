@@ -6,7 +6,6 @@ const fileInfo = document.getElementById('fileInfo');
 const convertBtn = document.getElementById('convertBtn');
 const status = document.getElementById('status');
 
-// Обработчики событий
 uploadArea.addEventListener('click', () => fileInput.click());
 
 uploadArea.addEventListener('dragover', (e) => {
@@ -21,7 +20,6 @@ uploadArea.addEventListener('dragleave', () => {
 uploadArea.addEventListener('drop', (e) => {
     e.preventDefault();
     uploadArea.classList.remove('dragover');
-    
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
 });
@@ -32,25 +30,18 @@ fileInput.addEventListener('change', (e) => {
 });
 
 function handleFile(file) {
-    const validExtensions = ['.tex', '.txt'];
-    const extension = '.' + file.name.split('.').pop().toLowerCase();
-    
-    if (!validExtensions.includes(extension)) {
-        showStatus('❌ Пожалуйста, выберите файл .tex или .txt', 'error');
+    if (!file.name.endsWith('.tex') && !file.name.endsWith('.txt')) {
+        showStatus('❌ Пожалуйста, выберите файл .tex', 'error');
         return;
     }
     
-    if (file.size > 10 * 1024 * 1024) {
-        showStatus('❌ Файл слишком большой (макс. 10 MB)', 'error');
+    if (file.size > 20 * 1024 * 1024) {
+        showStatus('❌ Файл слишком большой (макс. 20 MB)', 'error');
         return;
     }
     
     selectedFile = file;
-    fileInfo.innerHTML = `
-        <strong>✅ Выбран файл:</strong><br>
-        📄 ${file.name}<br>
-        📊 Размер: ${(file.size / 1024).toFixed(2)} KB
-    `;
+    fileInfo.innerHTML = `<strong>✅ Выбран файл:</strong><br>📄 ${file.name}<br>📊 Размер: ${(file.size / 1024).toFixed(2)} KB`;
     fileInfo.classList.add('show');
     convertBtn.disabled = false;
     hideStatus();
@@ -66,56 +57,109 @@ function hideStatus() {
 }
 
 function cleanLatexText(text) {
-    // Извлекаем содержимое document
+    // Извлекаем тело документа
     const docMatch = text.match(/\\begin\{document\}([\s\S]*?)\\end\{document\}/);
     let content = docMatch ? docMatch[1] : text;
     
     // Удаляем maketitle
     content = content.replace(/\\maketitle\s*/gi, '');
     
-    // Заголовки
+    // Заголовки секций
     content = content.replace(/\\section\*?\{([^}]*)\}/gi, '\n\n$1\n\n');
     content = content.replace(/\\subsection\*?\{([^}]*)\}/gi, '\n\n$1\n\n');
     content = content.replace(/\\subsubsection\*?\{([^}]*)\}/gi, '\n\n$1\n\n');
     
-    // Форматирование текста
-    content = content.replace(/\\(textbf|textit|underline|emph|texttt)\{([^}]*)\}/gi, '$2');
+    // Форматирование текста (удаляем команды, оставляем текст)
+    content = content.replace(/\\(textbf|textit|underline|emph|texttt|textsf|textrm|text)\{([^}]*)\}/gi, '$2');
+    
+    // Окружение proof
+    content = content.replace(/\\begin\{proof\}(?:\[([^\]]*)\])?([\s\S]*?)\\end\{proof\}/gi, (match, title, proofText) => {
+        return '\n\n' + (title || 'Доказательство') + '\n' + proofText + '\n';
+    });
     
     // Списки itemize
     content = content.replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/gi, (match, items) => {
-        const listItems = items.split('\\item')
-            .filter(item => item.trim())
-            .map(item => '• ' + item.trim());
+        const listItems = items.split('\\item').filter(item => item.trim()).map(item => '• ' + item.trim());
         return '\n' + listItems.join('\n') + '\n';
     });
     
     // Списки enumerate
     content = content.replace(/\\begin\{enumerate\}([\s\S]*?)\\end\{enumerate\}/gi, (match, items) => {
         let counter = 1;
-        const listItems = items.split('\\item')
-            .filter(item => item.trim())
-            .map(item => (counter++) + '. ' + item.trim());
+        const listItems = items.split('\\item').filter(item => item.trim()).map(item => (counter++) + '. ' + item.trim());
         return '\n' + listItems.join('\n') + '\n';
     });
     
-    // Математика
+    // Математика - ОБРАМЛЯЕМ В КВАДРАТНЫЕ СКОБКИ ДЛЯ РЕДАКТИРОВАНИЯ
+    content = content.replace(/\\\[([\s\S]*?)\\\]/g, '[$1]');
     content = content.replace(/\$\$([\s\S]*?)\$\$/g, '[$1]');
     content = content.replace(/\$([^$]+)\$/g, '[$1]');
-    content = content.replace(/\\\[([\s\S]*?)\\\]/g, '[$1]');
     content = content.replace(/\\begin\{equation\*?\}([\s\S]*?)\\end\{equation\*?\}/gi, '[$1]');
+    content = content.replace(/\\begin\{align\*?\}([\s\S]*?)\\end\{align\*?\}/gi, '[$1]');
     
-    // Таблицы и рисунки
+    // Дроби и математические команды
+    content = content.replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)');
+    content = content.replace(/\\sqrt\{([^}]*)\}/g, '√($1)');
+    content = content.replace(/\\sum(?:_\{([^}]*)\})?(?:\^\{([^}]*)\})?/g, 'Σ');
+    content = content.replace(/\\int(?:_\{([^}]*)\})?(?:\^\{([^}]*)\})?/g, '∫');
+    content = content.replace(/\\prod/g, '∏');
+    content = content.replace(/\\infty/g, '∞');
+    content = content.replace(/\\pi/g, 'π');
+    content = content.replace(/\\alpha/g, 'α');
+    content = content.replace(/\\beta/g, 'β');
+    content = content.replace(/\\gamma/g, 'γ');
+    content = content.replace(/\\delta/g, 'δ');
+    content = content.replace(/\\epsilon/g, 'ε');
+    content = content.replace(/\\theta/g, 'θ');
+    content = content.replace(/\\lambda/g, 'λ');
+    content = content.replace(/\\mu/g, 'μ');
+    content = content.replace(/\\sigma/g, 'σ');
+    content = content.replace(/\\omega/g, 'ω');
+    content = content.replace(/\\partial/g, '∂');
+    content = content.replace(/\\nabla/g, '∇');
+    content = content.replace(/\\cdot/g, '·');
+    content = content.replace(/\\times/g, '×');
+    content = content.replace(/\\div/g, '÷');
+    content = content.replace(/\\pm/g, '±');
+    content = content.replace(/\\leq/g, '≤');
+    content = content.replace(/\\geq/g, '≥');
+    content = content.replace(/\\neq/g, '≠');
+    content = content.replace(/\\approx/g, '≈');
+    content = content.replace(/\\equiv/g, '≡');
+    content = content.replace(/\\propto/g, '∝');
+    content = content.replace(/\\infty/g, '∞');
+    content = content.replace(/\\to/g, '→');
+    content = content.replace(/\\Rightarrow/g, '⇒');
+    content = content.replace(/\\Leftrightarrow/g, '⇔');
+    content = content.replace(/\\forall/g, '∀');
+    content = content.replace(/\\exists/g, '∃');
+    content = content.replace(/\\in/g, '∈');
+    content = content.replace(/\\notin/g, '∉');
+    content = content.replace(/\\subset/g, '⊂');
+    content = content.replace(/\\subseteq/g, '⊆');
+    content = content.replace(/\\cup/g, '∪');
+    content = content.replace(/\\cap/g, '∩');
+    content = content.replace(/\\emptyset/g, '∅');
+    
+    // Таблицы
     content = content.replace(/\\begin\{table\}[\s\S]*?\\end\{table\}/gi, '[Таблица]');
-    content = content.replace(/\\begin\{figure\}[\s\S]*?\\end\{figure\}/gi, '[Рисунок]');
-    content = content.replace(/\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}/gi, '[Рисунок: $1]');
+    content = content.replace(/\\begin\{tabular\}[\s\S]*?\\end\{tabular\}/gi, '[Таблица]');
     
-    // Удаление оставшихся команд
-    content = content.replace(/\\[a-zA-Z]+(\{[^}]*\})?/g, '');
+    // Рисунки
+    content = content.replace(/\\begin\{figure\}[\s\S]*?\\end\{figure\}/gi, (match) => {
+        const captionMatch = match.match(/\\caption\{([^}]*)\}/);
+        return captionMatch ? `[Рисунок: ${captionMatch[1]}]` : '[Рисунок]';
+    });
+    
+    // Удаление оставшихся команд LaTeX
+    content = content.replace(/\\[a-zA-Z]+(\{[^}]*\})?(\{[^}]*\})?/g, '');
     content = content.replace(/[{}&]/g, '');
     content = content.replace(/\\\\/g, '\n');
     content = content.replace(/\\hline/gi, '');
     content = content.replace(/\\centering/gi, '');
-    content = content.replace(/\\caption\{([^}]*)\}/gi, '($1)');
+    content = content.replace(/\\label\{[^}]*\}/gi, '');
+    content = content.replace(/\\ref\{[^}]*\}/gi, '(см. выше)');
+    content = content.replace(/\\cite\{[^}]*\}/gi, '[источник]');
     
     // Чистка пробелов
     content = content.replace(/\n{3,}/g, '\n\n');
@@ -144,7 +188,7 @@ convertBtn.addEventListener('click', () => {
             if (titleMatch) title = titleMatch[1].replace(/[{}]/g, '').trim();
             
             // Извлекаем автора
-            let author = 'СФЕРА';
+            let author = '';
             const authorMatch = text.match(/\\author\{([^}]*)\}/);
             if (authorMatch) author = authorMatch[1].replace(/[{}]/g, '').trim();
             
@@ -169,7 +213,12 @@ convertBtn.addEventListener('click', () => {
                     return '<ol>' + items.map(i => '<li>' + i + '</li>').join('') + '</ol>';
                 }
                 
-                return '<p style="text-indent: 1.25cm; text-align: justify;">' + para.replace(/\n/g, '<br>') + '</p>';
+                // Формула (короткая строка с квадратными скобками)
+                if (para.startsWith('[') && para.endsWith(']') && para.length < 200) {
+                    return '<p style="text-align: center; margin: 15pt 0; text-indent: 0;">' + para + '</p>';
+                }
+                
+                return '<p style="text-indent: 1.25cm; text-align: justify; margin-bottom: 10pt;">' + para.replace(/\n/g, '<br>') + '</p>';
             }).join('\n');
             
             const wordHtml = `<!DOCTYPE html>
@@ -184,6 +233,7 @@ convertBtn.addEventListener('click', () => {
             line-height: 1.5;
             margin: 2.54cm 2cm 2cm 2cm;
             color: #000000;
+            background: #ffffff;
         }
         h1 {
             font-size: 24pt;
@@ -242,7 +292,7 @@ convertBtn.addEventListener('click', () => {
 </body>
 </html>`;
             
-            // 🔥 ИСПРАВЛЕНО: Правильный MIME-тип для DOCX и расширение .docx
+            // Создаём DOCX файл
             const blob = new Blob([wordHtml], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
